@@ -27,12 +27,33 @@ jobs:
       - name: Revisar proyecto
         run: flutter analyze --no-fatal-infos
 
-      - name: Compilar IPA
-        run: flutter build ipa --release --no-codesign
+      - name: Compilar aplicacion iOS
+        run: flutter build ios --release --no-codesign
 
-      - name: Guardar aplicacion iOS
+      - name: Verificar aplicacion
+        run: |
+          APP_PATH="build/ios/iphoneos/Runner.app"
+
+          if [ ! -d "$APP_PATH" ]; then
+            echo "No se encontro Runner.app"
+            find build/ios -maxdepth 5 -print
+            exit 1
+          fi
+
+          echo "Aplicacion encontrada:"
+          ls -la "$APP_PATH"
+
+      - name: Empaquetar IPA
+        run: |
+          mkdir -p Payload dist
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          /usr/bin/zip -qry dist/DunkCoach.ipa Payload
+          echo "IPA generado:"
+          ls -lh dist/DunkCoach.ipa
+
+      - name: Guardar IPA
         uses: actions/upload-artifact@v4
         with:
-         name: DunkCoach-iOS
-         path: build/ios/iphoneos/Runner.app
-         if-no-files-found: error
+          name: DunkCoach-IPA
+          path: dist/DunkCoach.ipa
+          if-no-files-found: error

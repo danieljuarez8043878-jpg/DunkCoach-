@@ -1,0 +1,38 @@
+
+name: DunkCoach iOS Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-ios:
+    runs-on: macos-14
+
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v4
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Revisar proyecto
+        run: flutter analyze
+
+      - name: Compilar IPA
+        run: flutter build ipa --release --no-codesign
+
+      - name: Guardar IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: DunkCoach-iOS
+          path: build/ios/ipa/*.ipa
+          if-no-files-found: error

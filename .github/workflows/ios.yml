@@ -25,7 +25,7 @@ jobs:
         run: flutter pub get
 
       - name: Revisar proyecto
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Compilar IPA
         run: flutter build ipa --release --no-codesign

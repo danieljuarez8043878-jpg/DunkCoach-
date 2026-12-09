@@ -1,5 +1,5 @@
 
-name: DunkCoach iOS Build
+name: DunkCoach Build and Release
 
 on:
   workflow_dispatch:
@@ -7,7 +7,38 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v4
+
+      - name: Instalar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Revisar proyecto
+        run: flutter analyze --no-fatal-infos
+
+      - name: Compilar APK
+        run: flutter build apk --release
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: DunkCoach-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+
   build-ios:
     runs-on: macos-15
 
@@ -27,33 +58,44 @@ jobs:
       - name: Revisar proyecto
         run: flutter analyze --no-fatal-infos
 
-      - name: Compilar aplicacion iOS
+      - name: Compilar iOS
         run: flutter build ios --release --no-codesign
-
-      - name: Verificar aplicacion
-        run: |
-          APP_PATH="build/ios/iphoneos/Runner.app"
-
-          if [ ! -d "$APP_PATH" ]; then
-            echo "No se encontro Runner.app"
-            find build/ios -maxdepth 5 -print
-            exit 1
-          fi
-
-          echo "Aplicacion encontrada:"
-          ls -la "$APP_PATH"
 
       - name: Empaquetar IPA
         run: |
           mkdir -p Payload dist
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          /usr/bin/zip -qry dist/DunkCoach.ipa Payload
-          echo "IPA generado:"
-          ls -lh dist/DunkCoach.ipa
+          zip -qry dist/DunkCoach.ipa Payload
 
       - name: Guardar IPA
         uses: actions/upload-artifact@v4
         with:
           name: DunkCoach-IPA
           path: dist/DunkCoach.ipa
-          if-no-files-found: error
+
+  create-release:
+    needs: [build-android, build-ios]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar APK
+        uses: actions/download-artifact@v4
+        with:
+          name: DunkCoach-APK
+          path: release
+
+      - name: Descargar IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: DunkCoach-IPA
+          path: release
+
+      - name: Crear GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: DunkCoach v1.0.${{ github.run_number }}
+          generate_release_notes: true
+          files: |
+            release/app-release.apk
+            release/DunkCoach.ipa
